@@ -1,0 +1,36 @@
+name: Ubuntu 24.04 Runner + Tailscale
+
+on:
+  workflow_dispatch:
+    inputs:
+      duration_minutes:
+        description: 'Durasi aktif runner dalam menit (maksimal 355)'
+        required: true
+        default: '355'
+
+jobs:
+  ubuntu-vps:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    steps:
+      - name: Connect to Tailscale
+        uses: tailscale/github-action@v4
+        with:
+          authkey: ${{ secrets.TAILSCALE_AUTHKEY }}
+          hostname: github-ubuntu-2404
+
+      - name: Aktifkan Login SSH Root
+        run: |
+          echo "root:root" | sudo chpasswd
+          printf "PermitRootLogin yes\nPasswordAuthentication yes\n" | sudo tee /etc/ssh/sshd_config.d/00-root-login.conf > /dev/null
+          sudo sed -i 's/^#\?PermitRootLogin.*/PermitRootLogin yes/' /etc/ssh/sshd_config
+          sudo sed -i 's/^#\?PasswordAuthentication.*/PasswordAuthentication yes/' /etc/ssh/sshd_config
+          sudo systemctl daemon-reload
+          sudo systemctl enable --now ssh
+          sudo systemctl restart ssh
+
+      - name: Tampilkan IP & Tahan Sesi Runner
+        run: |
+          echo "Tailscale IPv4: $(tailscale ip -4)"
+          echo "Login SSH: ssh root@$(tailscale ip -4) (password: root)"
+          sleep $(( ${{ inputs.duration_minutes }} * 60 ))
